@@ -1,0 +1,27 @@
+# Repeatable pipeline: `dvc repro` runs the stages in order, and skips any stage whose
+# inputs (code, params, data) have not changed. `dvc dag` shows the graph.
+stages:
+  prepare:
+    cmd: python pipeline/prepare.py
+    deps: [pipeline/prepare.py, pipeline/common.py]
+    params: [data]
+    outs: [data/processed]
+  train:
+    cmd: python pipeline/train.py
+    deps: [pipeline/train.py, pipeline/common.py, data/processed]
+    params: [model.base, train, mlflow]
+    outs: [models/tuned]
+  evaluate:
+    cmd: python pipeline/evaluate.py
+    deps: [pipeline/evaluate.py, pipeline/common.py, data/processed, models/tuned]
+    params: [model.base, mlflow]
+    metrics:
+      - reports/metrics.json:
+          cache: false
+  register:
+    cmd: python pipeline/register.py
+    deps: [pipeline/register.py, models/tuned, reports/metrics.json]
+    params: [model.output_repo, mlflow]
+    outs:
+      - reports/registry.json:
+          cache: false

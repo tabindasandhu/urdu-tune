@@ -4,3 +4,10 @@ backend/data/
 __pycache__/
 node_modules/
 dist/
+
+# ML pipeline outputs (tracked by DVC and MLflow, not git)
+/data/
+/models/
+mlruns/
+mlflow.db
+/reports/registry.json

@@ -1,0 +1,11 @@
+torch
+transformers>=4.44
+accelerate
+jiwer
+soundfile
+pandas
+pyyaml
+huggingface_hub
+mlflow>=2.14
+ctranslate2
+dvc

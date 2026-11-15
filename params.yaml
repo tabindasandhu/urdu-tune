@@ -1,0 +1,19 @@
+# One place for every setting of a pipeline run. Change a value here, rerun `dvc repro`,
+# and DVC re-runs only the stages that depend on it.
+data:
+  hf_dataset: tabindasandhu/urdu-tune      # versioned exports from the Urdu Tune app
+  revision: main                           # or an export commit SHA from the Dataset tab, e.g. f249a15
+model:
+  base: tabindasandhu/whisper-small-urdu-fleurs
+  output_repo: tabindasandhu/whisper-small-urdu-tune
+train:
+  epochs: 5
+  batch_size: 8
+  learning_rate: 1.0e-5
+  freeze_encoder: true
+  mask_time_prob: 0.05
+  seed: 42
+mlflow:
+  tracking_uri: sqlite:///mlflow.db
+  experiment: urdu-tune-whisper
+  registered_model: urdu-tune-whisper
