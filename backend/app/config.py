@@ -14,6 +14,10 @@ DB_PATH = Path(os.getenv("DB_PATH") or DATA_DIR / "tune.db")
 # The model that writes the first-draft transcript. "none" turns drafting off.
 ASR_MODEL = os.getenv("ASR_MODEL", "tabindasandhu/whisper-small-urdu-ct2")
 
+# Separate inference server (Docker Compose / production). When set, ASR_MODEL is ignored.
+INFERENCE_URL = (os.getenv("INFERENCE_URL") or "").rstrip("/") or None
+INFERENCE_API_KEY = os.getenv("INFERENCE_API_KEY") or None
+
 # Hugging Face write token, only needed to push datasets. Never commit it.
 HF_TOKEN = os.getenv("HF_TOKEN") or None
 

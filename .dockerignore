@@ -4,4 +4,14 @@
 frontend/dist
 backend/data
 backend/.env
+backend/tests
 .git
+.github
+inference
+pipeline
+data
+models
+mlruns
+mlflow.db
+docs
+*.pdf

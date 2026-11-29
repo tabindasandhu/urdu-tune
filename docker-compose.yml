@@ -1,0 +1,58 @@
+# Urdu Tune: the whole system on one machine.
+#   docker compose up --build        -> web app on http://localhost:7860, inference API on :8000, MLflow on :5000
+#   docker compose up web inference  -> without MLflow
+# Secrets (HF_TOKEN, ACCESS_CODE, ADMIN_CODE) come from backend/.env, which is never committed.
+
+services:
+  web:                          # React UI + FastAPI app: record, label, split, export
+    build: .
+    image: ghcr.io/tabindasandhu/urdu-tune-web:latest
+    ports: ["7860:7860"]
+    env_file:
+      - path: backend/.env
+        required: false
+    environment:
+      INFERENCE_URL: http://inference:8000    # drafts come from the inference container
+      INFERENCE_API_KEY: ${INFERENCE_API_KEY:-}
+      DATA_DIR: /home/user/app/data
+    volumes:
+      - web-data:/home/user/app/data          # recordings + SQLite survive restarts
+    depends_on:
+      inference:
+        condition: service_healthy            # don't start until the model is loaded
+    restart: unless-stopped
+
+  inference:                    # FastAPI + faster-whisper: audio in, Urdu text out
+    build: ./inference
+    image: ghcr.io/tabindasandhu/urdu-tune-inference:latest
+    ports: ["8000:8000"]
+    env_file:
+      - path: backend/.env
+        required: false
+    environment:
+      MODEL_ID: ${MODEL_ID:-tabindasandhu/whisper-small-urdu-ct2}
+      MODEL_VERSION: ${MODEL_VERSION:-main}
+      CPU_THREADS: ${CPU_THREADS:-2}
+      INFERENCE_API_KEY: ${INFERENCE_API_KEY:-}
+    volumes:
+      - hf-cache:/home/user/.cache/huggingface   # model downloaded once, reused on restart
+    deploy:
+      resources:
+        limits: { memory: 2g }
+    restart: unless-stopped
+
+  mlflow:                       # experiment tracking + model registry used by pipeline/
+    image: ghcr.io/mlflow/mlflow:v2.16.2
+    ports: ["5000:5000"]
+    command: >
+      mlflow server --host 0.0.0.0 --port 5000
+      --backend-store-uri sqlite:////mlflow/mlflow.db
+      --artifacts-destination /mlflow/artifacts --serve-artifacts
+    volumes:
+      - mlflow-data:/mlflow
+    restart: unless-stopped
+
+volumes:
+  web-data:
+  hf-cache:
+  mlflow-data:

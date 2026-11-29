@@ -1,4 +1,5 @@
 import asyncio
+import os
 from contextlib import asynccontextmanager
 from typing import Literal, Optional
 
@@ -66,7 +67,10 @@ ANYONE = [Depends(contributor)]
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "asr": asr._model is not None}
+    mode = "remote" if asr.INFERENCE_URL else ("local" if asr._model is not None else "off")
+    # Render sets RENDER_GIT_COMMIT; CI uses it to confirm the new version is the one serving traffic
+    version = (os.getenv("RENDER_GIT_COMMIT") or os.getenv("GIT_SHA") or "dev")[:7]
+    return {"ok": True, "asr": mode, "version": version}
 
 
 @app.get("/api/me")
