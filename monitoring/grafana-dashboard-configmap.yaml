@@ -1,0 +1,45 @@
+# Grafana loads this dashboard automatically (sidecar watches ConfigMaps labelled grafana_dashboard=1).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kfp-health-dashboard
+  namespace: monitoring
+  labels:
+    grafana_dashboard: '1'
+data:
+  kubeflow-pipelines-health.json: "{\n  \"title\": \"Kubeflow Pipelines Health\",\n  \"uid\": \"kfp-health\",\n  \"tags\": [\n    \"kubeflow\",\n    \"urdu-tune\"\n  ],\n  \"timezone\": \"browser\",\n \
+    \ \"schemaVersion\": 39,\n  \"version\": 1,\n  \"refresh\": \"30s\",\n  \"time\": {\n    \"from\": \"now-30m\",\n    \"to\": \"now\"\n  },\n  \"panels\": [\n    {\n      \"id\": 1,\n      \"type\":\
+    \ \"timeseries\",\n      \"title\": \"CPU per pod (cores)\",\n      \"datasource\": {\n        \"type\": \"prometheus\",\n        \"uid\": \"prometheus\"\n      },\n      \"gridPos\": {\n        \"\
+    h\": 9,\n        \"w\": 12,\n        \"x\": 0,\n        \"y\": 0\n      },\n      \"fieldConfig\": {\n        \"defaults\": {\n          \"unit\": \"none\",\n          \"custom\": {\n            \"\
+    lineWidth\": 2,\n            \"fillOpacity\": 10\n          }\n        },\n        \"overrides\": []\n      },\n      \"options\": {\n        \"legend\": {\n          \"displayMode\": \"list\",\n  \
+    \        \"placement\": \"bottom\",\n          \"showLegend\": true\n        },\n        \"tooltip\": {\n          \"mode\": \"multi\"\n        }\n      },\n      \"targets\": [\n        {\n       \
+    \   \"refId\": \"A\",\n          \"datasource\": {\n            \"type\": \"prometheus\",\n            \"uid\": \"prometheus\"\n          },\n          \"editorMode\": \"code\",\n          \"expr\"\
+    : \"sum(rate(container_cpu_usage_seconds_total{namespace=\\\"kubeflow\\\", container!=\\\"\\\"}[5m])) by (pod)\",\n          \"legendFormat\": \"{{pod}}\",\n          \"range\": true\n        }\n  \
+    \    ]\n    },\n    {\n      \"id\": 2,\n      \"type\": \"timeseries\",\n      \"title\": \"Memory per pod\",\n      \"datasource\": {\n        \"type\": \"prometheus\",\n        \"uid\": \"prometheus\"\
+    \n      },\n      \"gridPos\": {\n        \"h\": 9,\n        \"w\": 12,\n        \"x\": 12,\n        \"y\": 0\n      },\n      \"fieldConfig\": {\n        \"defaults\": {\n          \"unit\": \"bytes\"\
+    ,\n          \"custom\": {\n            \"lineWidth\": 2,\n            \"fillOpacity\": 10\n          }\n        },\n        \"overrides\": []\n      },\n      \"options\": {\n        \"legend\": {\n\
+    \          \"displayMode\": \"list\",\n          \"placement\": \"bottom\",\n          \"showLegend\": true\n        },\n        \"tooltip\": {\n          \"mode\": \"multi\"\n        }\n      },\n\
+    \      \"targets\": [\n        {\n          \"refId\": \"A\",\n          \"datasource\": {\n            \"type\": \"prometheus\",\n            \"uid\": \"prometheus\"\n          },\n          \"editorMode\"\
+    : \"code\",\n          \"expr\": \"sum(container_memory_working_set_bytes{namespace=\\\"kubeflow\\\", container!=\\\"\\\"}) by (pod)\",\n          \"legendFormat\": \"{{pod}}\",\n          \"range\"\
+    : true\n        }\n      ]\n    },\n    {\n      \"id\": 3,\n      \"type\": \"bargauge\",\n      \"title\": \"Pods by phase\",\n      \"datasource\": {\n        \"type\": \"prometheus\",\n        \"\
+    uid\": \"prometheus\"\n      },\n      \"gridPos\": {\n        \"h\": 8,\n        \"w\": 12,\n        \"x\": 0,\n        \"y\": 9\n      },\n      \"fieldConfig\": {\n        \"defaults\": {\n     \
+    \     \"unit\": \"none\",\n          \"min\": 0,\n          \"color\": {\n            \"mode\": \"thresholds\"\n          },\n          \"thresholds\": {\n            \"mode\": \"absolute\",\n     \
+    \       \"steps\": [\n              {\n                \"color\": \"blue\",\n                \"value\": null\n              }\n            ]\n          }\n        },\n        \"overrides\": [\n    \
+    \      {\n            \"matcher\": {\n              \"id\": \"byName\",\n              \"options\": \"Failed\"\n            },\n            \"properties\": [\n              {\n                \"id\"\
+    : \"color\",\n                \"value\": {\n                  \"mode\": \"fixed\",\n                  \"fixedColor\": \"red\"\n                }\n              }\n            ]\n          },\n     \
+    \     {\n            \"matcher\": {\n              \"id\": \"byName\",\n              \"options\": \"Running\"\n            },\n            \"properties\": [\n              {\n                \"id\"\
+    : \"color\",\n                \"value\": {\n                  \"mode\": \"fixed\",\n                  \"fixedColor\": \"green\"\n                }\n              }\n            ]\n          }\n    \
+    \    ]\n      },\n      \"options\": {\n        \"orientation\": \"horizontal\",\n        \"displayMode\": \"gradient\",\n        \"showUnfilled\": true,\n        \"reduceOptions\": {\n          \"\
+    calcs\": [\n            \"lastNotNull\"\n          ],\n          \"fields\": \"\",\n          \"values\": false\n        }\n      },\n      \"targets\": [\n        {\n          \"refId\": \"A\",\n \
+    \         \"datasource\": {\n            \"type\": \"prometheus\",\n            \"uid\": \"prometheus\"\n          },\n          \"editorMode\": \"code\",\n          \"expr\": \"sum(kube_pod_status_phase{namespace=\\\
+    \"kubeflow\\\"}) by (phase)\",\n          \"legendFormat\": \"{{phase}}\",\n          \"instant\": true,\n          \"range\": false\n        }\n      ]\n    },\n    {\n      \"id\": 4,\n      \"type\"\
+    : \"stat\",\n      \"title\": \"KFP API server up\",\n      \"datasource\": {\n        \"type\": \"prometheus\",\n        \"uid\": \"prometheus\"\n      },\n      \"gridPos\": {\n        \"h\": 8,\n\
+    \        \"w\": 12,\n        \"x\": 12,\n        \"y\": 9\n      },\n      \"fieldConfig\": {\n        \"defaults\": {\n          \"mappings\": [\n            {\n              \"type\": \"value\",\n\
+    \              \"options\": {\n                \"1\": {\n                  \"text\": \"UP\",\n                  \"color\": \"green\",\n                  \"index\": 0\n                },\n          \
+    \      \"0\": {\n                  \"text\": \"DOWN\",\n                  \"color\": \"red\",\n                  \"index\": 1\n                }\n              }\n            }\n          ],\n     \
+    \     \"color\": {\n            \"mode\": \"thresholds\"\n          },\n          \"thresholds\": {\n            \"mode\": \"absolute\",\n            \"steps\": [\n              {\n                \"\
+    color\": \"red\",\n                \"value\": null\n              },\n              {\n                \"color\": \"green\",\n                \"value\": 1\n              }\n            ]\n         \
+    \ }\n        },\n        \"overrides\": []\n      },\n      \"options\": {\n        \"colorMode\": \"background\",\n        \"graphMode\": \"none\",\n        \"textMode\": \"value\",\n        \"reduceOptions\"\
+    : {\n          \"calcs\": [\n            \"lastNotNull\"\n          ],\n          \"fields\": \"\",\n          \"values\": false\n        }\n      },\n      \"targets\": [\n        {\n          \"refId\"\
+    : \"A\",\n          \"datasource\": {\n            \"type\": \"prometheus\",\n            \"uid\": \"prometheus\"\n          },\n          \"editorMode\": \"code\",\n          \"expr\": \"up{namespace=\\\
+    \"kubeflow\\\", service=\\\"ml-pipeline\\\"}\",\n          \"legendFormat\": \"{{pod}}\",\n          \"instant\": true,\n          \"range\": false\n        }\n      ]\n    }\n  ]\n}"

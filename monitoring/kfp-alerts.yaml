@@ -1,0 +1,29 @@
+# Alert rules, loaded by the Prometheus Operator into Prometheus.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: kfp-alerts
+  namespace: monitoring
+  labels:
+    release: monitoring
+spec:
+  groups:
+    - name: kubeflow.rules
+      rules:
+        # A pipeline step pod ended in Failed state (e.g. the Urdu Tune speaker-leakage gate)
+        - alert: KubeflowPipelineStepFailed
+          expr: sum(kube_pod_status_phase{namespace="kubeflow", phase="Failed"}) > 0
+          for: 1m
+          labels:
+            severity: warning
+          annotations:
+            summary: "A Kubeflow pipeline step has failed"
+            description: "{{ $value }} pod(s) in the kubeflow namespace are in Failed state."
+        # Prometheus can no longer scrape the KFP API server
+        - alert: KubeflowApiServerDown
+          expr: up{namespace="kubeflow", service="ml-pipeline"} == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "The Kubeflow Pipelines API server is not being scraped"

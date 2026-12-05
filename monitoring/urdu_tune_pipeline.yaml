@@ -1,0 +1,171 @@
+# PIPELINE DEFINITION
+# Name: urdu-tune-features
+# Description: Urdu Tune: feature extraction + data-quality gate
+# Inputs:
+#    burn_seconds: int [Default: 180.0]
+#    inject_leakage: bool [Default: False]
+components:
+  comp-check-speaker-leakage:
+    executorLabel: exec-check-speaker-leakage
+    inputDefinitions:
+      parameters:
+        features_summary:
+          parameterType: STRING
+        inject_leakage:
+          parameterType: BOOLEAN
+    outputDefinitions:
+      parameters:
+        Output:
+          parameterType: STRING
+  comp-extract-features:
+    executorLabel: exec-extract-features
+    inputDefinitions:
+      parameters:
+        seconds:
+          parameterType: NUMBER_INTEGER
+    outputDefinitions:
+      parameters:
+        Output:
+          parameterType: STRING
+deploymentSpec:
+  executors:
+    exec-check-speaker-leakage:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - check_speaker_leakage
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'kfp==2.18.3'\
+          \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"' && \"\
+          $0\" \"$@\"\n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef check_speaker_leakage(features_summary: str, inject_leakage:\
+          \ bool) -> str:\n    \"\"\"Fail the pipeline if any speaker appears in both\
+          \ the train and the test split.\"\"\"\n    train = {\"Ayesha\", \"Bilal\"\
+          , \"Sara\"}\n    test = {\"Hamza\"}\n    if inject_leakage:\n        test.add(\"\
+          Sara\")    # simulate a bad export: Sara's voice in both splits\n    print(f\"\
+          input: {features_summary}\")\n    leaked = train & test\n    if leaked:\n\
+          \        raise RuntimeError(\n            f\"Speaker leakage: {sorted(leaked)}\
+          \ in both train and test. \"\n            \"Test scores would be inflated,\
+          \ so this dataset version is rejected.\"\n        )\n    return f\"ok: {len(train)}\
+          \ train speakers, {len(test)} test speakers, no overlap\"\n\n"
+        image: python:3.11-slim
+    exec-extract-features:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - extract_features
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'numpy==2.1.3'\
+          \  &&  python3 -m pip install --quiet --no-warn-script-location 'kfp==2.18.3'\
+          \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"' && \"\
+          $0\" \"$@\"\n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef extract_features(seconds: int) -> str:\n    \"\"\"Compute 80-band\
+          \ log-mel spectrograms (25 ms windows, 10 ms hop, 16 kHz) on synthetic\n\
+          \    5-second clips, over and over for `seconds` seconds.\"\"\"\n    import\
+          \ time\n\n    import numpy as np\n\n    sr, n_fft, hop, n_mels = 16000,\
+          \ 512, 160, 80\n\n    # Mel filterbank: maps 257 FFT bins onto 80 perceptual\
+          \ (mel) bands\n    def hz_to_mel(f):\n        return 2595 * np.log10(1 +\
+          \ f / 700)\n\n    def mel_to_hz(m):\n        return 700 * (10 ** (m / 2595)\
+          \ - 1)\n\n    mel_points = mel_to_hz(np.linspace(hz_to_mel(0), hz_to_mel(sr\
+          \ / 2), n_mels + 2))\n    bins = np.floor((n_fft + 1) * mel_points / sr).astype(int)\n\
+          \    fbank = np.zeros((n_mels, n_fft // 2 + 1))\n    for m in range(1, n_mels\
+          \ + 1):\n        left, centre, right = bins[m - 1], bins[m], bins[m + 1]\n\
+          \        fbank[m - 1, left:centre] = (np.arange(left, centre) - left) /\
+          \ max(centre - left, 1)\n        fbank[m - 1, centre:right] = (right - np.arange(centre,\
+          \ right)) / max(right - centre, 1)\n\n    rng = np.random.default_rng(0)\n\
+          \    t = np.arange(5 * sr) / sr\n    window = np.hanning(400)\n    end,\
+          \ clips = time.time() + seconds, 0\n    while time.time() < end:\n     \
+          \   # A synthetic \"voice\": a few harmonics of a pitch between 100 and\
+          \ 250 Hz, plus noise\n        pitch = rng.uniform(100, 250)\n        audio\
+          \ = sum(np.sin(2 * np.pi * pitch * k * t) / k for k in range(1, 6))\n  \
+          \      audio = audio + 0.05 * rng.standard_normal(t.size)\n        frames\
+          \ = np.lib.stride_tricks.sliding_window_view(audio, 400)[::hop] * window\n\
+          \        power = np.abs(np.fft.rfft(frames, n=n_fft)) ** 2\n        log_mel\
+          \ = np.log(power @ fbank.T + 1e-10)        # shape: (frames, 80)\n     \
+          \   clips += 1\n\n    msg = f\"extracted log-mel features for {clips} clips\
+          \ ({log_mel.shape[0]} frames x {n_mels} bands each)\"\n    print(msg)\n\
+          \    return msg\n\n"
+        image: python:3.11-slim
+        resources:
+          cpuLimit: 1.0
+          resourceCpuLimit: '1'
+pipelineInfo:
+  description: 'Urdu Tune: feature extraction + data-quality gate'
+  name: urdu-tune-features
+root:
+  dag:
+    tasks:
+      check-speaker-leakage:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-check-speaker-leakage
+        dependentTasks:
+        - extract-features
+        inputs:
+          parameters:
+            features_summary:
+              taskOutputParameter:
+                outputParameterKey: Output
+                producerTask: extract-features
+            inject_leakage:
+              componentInputParameter: inject_leakage
+        taskInfo:
+          name: check-speaker-leakage
+      extract-features:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-extract-features
+        inputs:
+          parameters:
+            seconds:
+              componentInputParameter: burn_seconds
+        taskInfo:
+          name: extract-features
+  inputDefinitions:
+    parameters:
+      burn_seconds:
+        defaultValue: 180.0
+        isOptional: true
+        parameterType: NUMBER_INTEGER
+      inject_leakage:
+        defaultValue: false
+        isOptional: true
+        parameterType: BOOLEAN
+schemaVersion: 2.1.0
+sdkVersion: kfp-2.18.3

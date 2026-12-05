@@ -1,0 +1,18 @@
+# Tells the Prometheus Operator: "scrape every Service labelled monitoring=kfp-api in the kubeflow
+# namespace, on its port named http, at /metrics, every 30 seconds".
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: kfp-api
+  namespace: kubeflow
+spec:
+  selector:
+    matchLabels:
+      monitoring: kfp-api
+  namespaceSelector:
+    matchNames:
+      - kubeflow
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s

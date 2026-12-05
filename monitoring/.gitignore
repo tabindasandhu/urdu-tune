@@ -1,0 +1,3 @@
+logs/
+.portforwards/
+tests/rules.yml

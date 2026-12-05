@@ -1,0 +1,27 @@
+# Run: python3 -c "import yaml;d=yaml.safe_load(open('kfp-alerts.yaml'));yaml.safe_dump({'groups':d['spec']['groups']},open('tests/rules.yml','w'))" && promtool test rules tests/alert-rules-test.yml
+rule_files: [rules.yml]
+evaluation_interval: 30s
+tests:
+  - interval: 30s
+    input_series:
+      - series: 'kube_pod_status_phase{namespace="kubeflow", pod="urdu-tune-features-abc", phase="Failed"}'
+        values: '0 0 1 1 1 1 1 1'
+      - series: 'up{namespace="kubeflow", service="ml-pipeline"}'
+        values: '1 1 1 0 0 0 0 0 0 0'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: KubeflowPipelineStepFailed
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: KubeflowPipelineStepFailed
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "A Kubeflow pipeline step has failed"
+              description: "1 pod(s) in the kubeflow namespace are in Failed state."
+      - eval_time: 4m
+        alertname: KubeflowApiServerDown
+        exp_alerts:
+          - exp_labels: {severity: critical, namespace: kubeflow, service: ml-pipeline}
+            exp_annotations:
+              summary: "The Kubeflow Pipelines API server is not being scraped"
